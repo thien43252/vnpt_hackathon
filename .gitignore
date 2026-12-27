@@ -1,0 +1,12 @@
+# Mặc định bỏ qua mọi thứ ở thư mục gốc (key, kit và tài liệu của BTC, đáp án tự tính), chỉ cho phép mã nguồn
+/*
+!/.gitignore
+!/.gitattributes
+!/harness/
+!/nop_vong1/
+/nop_vong1/*.zip
+/nop_vong1/ma_nguon_b0001/
+harness/dist/
+__pycache__/
+.env*
+api-keys*.json

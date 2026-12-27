@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Kiến trúc vharness</title>
+<meta name="claude:search" content="Kiến trúc trừu tượng của vharness, harness dự thi VNPT AI Hackathon Track 2. Mô tả đường đi của một đề bài: chuẩn bị, đọc trước, vòng lặp model và công cụ, soát kế hoạch, cửa kết thúc. Kèm vai trò từng lượt gọi model, cách xử lý bốn loại đề, ngân sách 570 giây và cách xử lý trục trặc.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --ground:light-dark(#ffffff,#0e1116);--ink:light-dark(#14171c,#eef1f5);--soft:light-dark(#4d5562,#a9b2bf);
+  --rule:light-dark(#d9dde3,#2b313b);--box:light-dark(#f1f3f6,#1a1f27);
+  --code:light-dark(#00a05a,#23b873);--work:light-dark(#0a5cff,#5c93ff);--read:light-dark(#ffb400,#ffc02e);--check:light-dark(#e6261f,#ff5b53)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ground);color:var(--ink);font:400 16.5px/1.6 "Be Vietnam Pro",system-ui,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:40px 28px 72px}
+h1{font-weight:800;font-size:clamp(32px,4.6vw,50px);line-height:1.12;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+h2{font-weight:800;font-size:clamp(23px,2.6vw,29px);line-height:1.2;letter-spacing:-.01em;margin:64px 0 10px;text-wrap:balance}
+p{margin:0 0 14px;max-width:70ch}
+code{font:500 .9em ui-monospace,Consolas,monospace;background:var(--box);padding:.1em .35em;border-radius:4px;overflow-wrap:anywhere}
+figure{margin:26px 0 0}
+figcaption{color:var(--soft);font-size:15px;max-width:78ch;margin-top:10px}
+.wide{overflow-x:auto;min-width:0}
+svg{display:block;width:100%;height:auto;color:var(--ink);font-family:inherit}
+.map{min-width:980px}.time{min-width:820px}
+svg text{fill:currentColor;font-size:14.5px}
+svg .n{font-weight:800;font-size:18px}
+svg .s{fill:var(--soft)}
+svg .m{font-family:ui-monospace,Consolas,monospace;font-size:14px}
+.l{fill:none;stroke-width:10;stroke-linejoin:round;stroke-linecap:round}
+.c{stroke:var(--code)}.w{stroke:var(--work)}.r{stroke:var(--read)}.k{stroke:var(--check)}.b{stroke:currentColor}
+.st{fill:var(--ground);stroke:currentColor;stroke-width:4.5}
+.ar{fill:none;stroke:var(--ground);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.steps{list-style:none;margin:24px 0 0;padding:0;max-width:860px}
+.steps li{position:relative;padding:0 0 28px 46px}
+.steps li::before{content:"";position:absolute;left:9px;top:12px;bottom:-12px;width:10px;background:var(--t)}
+.steps li:last-child::before{display:none}
+.steps li::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:var(--ground);border:4.5px solid var(--ink)}
+.steps h3{margin:0 0 4px;font-size:19px;line-height:1.45;font-weight:800}
+.steps p{margin:0 0 8px}
+table{border-collapse:collapse;width:100%;margin-top:18px;font-size:15.5px;line-height:1.5}
+th{text-align:left;font-weight:600;color:var(--soft);font-size:14.5px;padding:0 20px 8px 0;border-bottom:2px solid var(--ink);vertical-align:bottom}
+td{padding:13px 20px 13px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+td:first-child{font-weight:600}
+@media(min-width:721px){td:has(.dot){white-space:nowrap}}
+th:last-child,td:last-child{padding-right:0}
+.dot{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--t);margin-right:9px;vertical-align:-1px}
+@media(max-width:720px){
+  main{padding:26px 18px 56px}h2{margin-top:50px}
+  table,tbody,tr,td{display:block}thead{display:none}
+  tr{padding:14px 0;border-bottom:1px solid var(--rule)}
+  td{padding:3px 0;border:0}
+  td[data-l]::before{content:attr(data-l) ": ";color:var(--soft)}
+}
+</style>
+</head>
+<body>
+<main>
+<h1>Đường đi của một đề bài trong vharness</h1>
+<p>Một model làm việc lặp lại chu trình gọi công cụ cho tới khi xong. Harness giúp nó ở ba chỗ: mã Python đọc sẵn tài liệu trước khi bắt đầu, các lượt gọi phụ chép trang quét và phân loại ghi chú, và một người soát độc lập đứng trước hai thời điểm khó sửa là lúc ghi lên phần mềm web và lúc kết thúc.</p>
+
+<figure>
+<div class="wide" tabindex="0" role="region" aria-label="Sơ đồ, kéo ngang để xem hết">
+<svg class="map" viewBox="0 0 1200 660" role="img" aria-label="Sơ đồ luồng: Nhận đề, Chuẩn bị, Đọc trước, rồi vòng lặp gồm Hỏi model, Chạy công cụ, Hội thoại. Từ công cụ có nhánh đọc phụ, nhánh soát kế hoạch và đường xuống môi trường của đề. Khi model gọi finish, luồng đi qua kiểm tên tệp, soát kết quả rồi kết thúc; nếu thiếu tệp hoặc có lỗi thì quay lại hội thoại.">
+  <!-- đường -->
+  <path class="l r" d="M390 110V470L460 540H540L610 470"/>
+  <path class="l b" d="M610 470V600"/>
+  <path class="l k" d="M610 470L680 540H960L1016 596"/>
+  <path class="l b" d="M970 110V295L930 335H800M810 110V318" stroke-dasharray="1 17"/>
+  <path class="l c" d="M70 110H520L610 200"/>
+  <path class="l w" d="M610 200L700 110"/>
+  <path class="l c" d="M700 110H810"/>
+  <path class="l k" d="M810 110H970"/>
+  <path class="l b" d="M970 110H1130"/>
+  <path class="l w" d="M550 200H670L760 290V380L670 470H550L460 380V290Z"/>
+  <!-- mũi tên trên đường -->
+  <g class="ar">
+    <path d="M-2.5-5L2.5 0L-2.5 5" transform="translate(155 110) rotate(0)"/>
+    <path d="M-2.5-5L2.5 0L-2.5 5" transform="translate(311 110) rotate(0)"/>
+    <path d="M-2.5-5L2.5 0L-2.5 5" transform="translate(565 155) rotate(45)"/>
+    <path d="M-2.5-5L2.5 0L-2.5 5" transform="translate(655 155) rotate(-45)"/>
+    <path d="M-2.5-5L2.5 0L-2.5 5" transform="translate(757 110) rotate(0)"/>
+    <path d="M-2.5-5L2.5 0L-2.5 5" transform="translate(890 110) rotate(0)"/>
+    <path d="M-2.5-5L2.5 0L-2.5 5" transform="translate(1050 110) rotate(0)"/>
+    <path d="M-2.5-5L2.5 0L-2.5 5" transform="translate(505 245) rotate(135)"/>
+    <path d="M-2.5-5L2.5 0L-2.5 5" transform="translate(505 425) rotate(45)"/>
+    <path d="M-2.5-5L2.5 0L-2.5 5" transform="translate(715 425) rotate(-45)"/>
+    <path d="M-2.5-5L2.5 0L-2.5 5" transform="translate(715 245) rotate(-135)"/>
+    <path d="M-2.5-5L2.5 0L-2.5 5" transform="translate(610 552) rotate(90)"/>
+    <path d="M-2.5-5L2.5 0L-2.5 5" transform="translate(770 540) rotate(0)"/>
+  </g>
+  <path d="M790 325l-11 10 11 10" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- môi trường -->
+  <rect x="330" y="596" width="820" height="46" rx="8" fill="currentColor"/>
+  <text x="740" y="625" text-anchor="middle" style="fill:var(--ground);font-weight:600;font-size:15.5px">Môi trường của đề: tệp trong /app, phần mềm web nội bộ, màn hình</text>
+  <!-- ga -->
+  <g class="st">
+    <circle cx="70" cy="110" r="11"/><circle cx="230" cy="110" r="11"/><circle cx="390" cy="110" r="11"/>
+    <circle cx="390" cy="335" r="11"/>
+    <circle cx="610" cy="200" r="16"/><circle cx="610" cy="470" r="16"/><circle cx="760" cy="335" r="11"/>
+    <circle cx="840" cy="540" r="11"/>
+    <circle cx="810" cy="110" r="11"/><circle cx="970" cy="110" r="11"/><circle cx="1130" cy="110" r="16"/>
+  </g>
+  <!-- chữ hàng trên -->
+  <g text-anchor="middle">
+    <text class="n" x="70" y="46">Nhận đề</text><text class="s" x="70" y="68">570 giây</text>
+    <text class="n" x="230" y="46">Chuẩn bị</text><text class="s" x="230" y="68">loại đề, công cụ</text>
+    <text class="n" x="390" y="46">Đọc trước</text><text class="s" x="390" y="68">tệp, web, ghi chú</text>
+    <text class="n" x="810" y="46">Đủ tệp?</text><text class="s" x="810" y="68">so tên với đề</text>
+    <text class="n" x="970" y="46">Soát kết quả</text><text class="s" x="970" y="68">người soát độc lập</text>
+    <text class="n" x="1130" y="46">Kết thúc</text><text class="s" x="1130" y="68">tệp, nhật ký</text>
+    <!-- trong vòng lặp -->
+    <text class="n" x="610" y="248">Hỏi model</text><text class="s" x="610" y="270">nghĩ rồi chọn việc tiếp</text>
+    <text class="n" x="610" y="418">Chạy công cụ</text><text class="s" x="610" y="440">trong hộp chạy</text>
+    <text class="n" x="840" y="497">Soát kế hoạch</text><text class="s" x="840" y="519">check_plan</text>
+    <text class="m" x="470" y="572">read_scans, classify_notes</text>
+  </g>
+  <text class="n" x="782" y="376">Hội thoại</text><text class="s" x="782" y="398">nối thêm kết quả,</text><text class="s" x="782" y="417">thu gọn cho vừa 64K</text>
+  <text x="990" y="238">thiếu tệp hoặc có lỗi:</text><text x="990" y="258">quay lại làm tiếp,</text><text x="990" y="278">mỗi cửa một lần</text>
+  <text class="m" x="678" y="176">finish</text>
+  <text class="m" x="626" y="574">bash, view_image, gui</text>
+  <text x="1006" y="556">mở khoá ghi lên web</text>
+  <g text-anchor="end">
+    <text x="372" y="196">khi có từ 10 trang quét</text>
+    <text class="n" x="366" y="330">Đọc phụ</text><text class="s" x="366" y="352">chép trang quét,</text><text class="s" x="366" y="371">phân loại ghi chú</text>
+  </g>
+  <!-- chú giải -->
+  <g>
+    <path class="l c" d="M40 462H76"/><text x="94" y="467">Mã Python, không tốn token</text>
+    <path class="l w" d="M40 496H76"/><text x="94" y="501">Model làm việc</text>
+    <path class="l r" d="M40 530H76"/><text x="94" y="535">Model đọc phụ</text>
+    <path class="l k" d="M40 564H76"/><text x="94" y="569">Model soát</text>
+  </g>
+</svg>
+</div>
+<figcaption>Màu đường cho biết ai đang làm. Ba vai xanh dương, vàng và đỏ đều là một model, mặc định V Pro, nhưng mỗi vai được gọi với ngữ cảnh riêng.</figcaption>
+</figure>
+
+<h2>Từng chặng</h2>
+<ol class="steps">
+<li style="--t:var(--code)"><h3>Chuẩn bị</h3>
+<p>Harness đưa <code>hx.py</code> và thư viện vào hộp chạy, rồi tìm dấu hiệu trong đề (địa chỉ web, màn hình, phần mềm desktop) để chọn bộ công cụ và lời dẫn. Nếu là đề web, quyền ghi bị khoá ngay từ đầu.</p></li>
+<li style="--t:var(--code)"><h3>Đọc trước</h3>
+<p>Mã tự tóm tắt mọi tệp trong <code>/app</code>, đi hết menu web ở chế độ chỉ đọc và liệt kê các cột chứa ghi chú tự do. Bản tóm tắt này được ghép vào tin nhắn đầu tiên cùng đề bài, nên model bắt đầu với phần lớn tài liệu đã có trong tay.</p></li>
+<li style="--t:var(--work)"><h3>Vòng lặp chính</h3>
+<p>Không có kịch bản cố định. Mỗi lượt, model tự chọn công cụ; harness chạy công cụ, nối kết quả vào hội thoại rồi hỏi tiếp. Vòng lặp dừng khi <code>finish</code> được chấp nhận, khi bốn lượt liền không gọi công cụ nào, hoặc khi hết giờ.</p></li>
+<li style="--t:var(--check)"><h3>Soát kế hoạch trước khi ghi</h3>
+<p>Thao tác duyệt, từ chối hay tạo phiếu thường không hoàn tác được. Vì vậy model phải nộp toàn bộ quyết định qua <code>check_plan</code>; người soát đối chiếu với đề và tài liệu, trả về danh sách nghi vấn, sau đó khoá ghi mới mở.</p></li>
+<li style="--t:var(--check)"><h3>Cửa kết thúc</h3>
+<p>Gọi <code>finish</code> chưa phải là xong. Mã kiểm tra đủ tệp trước vì việc này không tốn token, rồi mới tới người soát.</p></li>
+<li><h3>Kết thúc</h3>
+<p>Kết quả là các tệp trong <code>/app/output</code> và trạng thái phần mềm. Mọi bước cùng số token được ghi vào <code>trajectory.json</code>.</p></li>
+</ol>
+
+<h2>Khi model gọi finish</h2>
+<p>Harness xét lần lượt từ trên xuống và dừng ở dòng đầu tiên khớp.</p>
+<table>
+<thead><tr><th>Tình huống</th><th>Harness làm gì</th></tr></thead>
+<tbody>
+<tr><td>Đã soát một lần, hoặc còn dưới 60 giây</td><td>Kết thúc ngay.</td></tr>
+<tr><td>Thiếu tệp mà đề nêu đích danh</td><td>Nêu tên tệp thiếu và trả về vòng lặp. Chỉ nhắc một lần.</td></tr>
+<tr><td>Người soát không thấy lỗi</td><td>Kết thúc, trừ khi kết quả rỗng hoặc JSON hỏng.</td></tr>
+<tr><td>Người soát nêu nghi vấn</td><td>Gửi danh sách cho model làm việc. Model tự kiểm chứng từng điểm, sửa điểm đúng, rồi gọi <code>finish</code> lần nữa.</td></tr>
+<tr><td>Không soát được, kết quả vẫn ổn, còn dưới 120 giây</td><td>Kết thúc với kết quả hiện có.</td></tr>
+<tr><td>Các trường hợp còn lại: không soát được, kết quả rỗng, JSON hỏng</td><td>Yêu cầu model làm việc tự kiểm lại theo đề.</td></tr>
+</tbody>
+</table>
+
+<h2>Mỗi vai nhìn thấy gì</h2>
+<table>
+<thead><tr><th>Vai</th><th>Ngữ cảnh</th><th>Cách gọi</th></tr></thead>
+<tbody>
+<tr><td><span class="dot" style="--t:var(--work)"></span>Làm việc</td><td data-l="Ngữ cảnh">Đề, bản đọc trước và toàn bộ hội thoại đã thu gọn</td><td data-l="Cách gọi">Mỗi lượt của vòng lặp, suy luận mức thấp</td></tr>
+<tr><td><span class="dot" style="--t:var(--read)"></span>Chép trang quét</td><td data-l="Ngữ cảnh">Chỉ ảnh các trang, ghép thành tờ</td><td data-l="Cách gọi">Bốn lượt song song, tắt suy luận; trang còn thiếu được chép lại</td></tr>
+<tr><td><span class="dot" style="--t:var(--read)"></span>Phân loại ghi chú</td><td data-l="Ngữ cảnh">Chỉ quy định, danh sách nhãn và các ghi chú</td><td data-l="Cách gọi">Hai lượt đọc độc lập; ghi chú bị lệch được đọc lần ba rồi lấy đa số</td></tr>
+<tr><td><span class="dot" style="--t:var(--check)"></span>Soát</td><td data-l="Ngữ cảnh">Đề, tài liệu, nhật ký thao tác, ảnh đã xem, lịch, kế hoạch hoặc kết quả</td><td data-l="Cách gọi">Một lượt trước khi ghi lên phần mềm, một lượt trước khi kết thúc</td></tr>
+</tbody>
+</table>
+
+<h2>Bốn loại đề, bốn cách xử lý</h2>
+<table>
+<thead><tr><th>Loại đề</th><th>Nhận ra nhờ</th><th>Đọc trước</th><th>Công cụ chính</th><th>Chốt riêng</th></tr></thead>
+<tbody>
+<tr><td>Tệp và bảng tính</td><td data-l="Nhận ra nhờ">Không có web, không có màn hình</td><td data-l="Đọc trước">Nội dung từng tệp, cột ghi chú tự do</td><td data-l="Công cụ chính"><code>bash</code>, <code>classify_notes</code></td><td data-l="Chốt riêng">Không có, chỉ dùng cửa kết thúc chung</td></tr>
+<tr><td>Hồ sơ quét</td><td data-l="Nhận ra nhờ">Từ 10 trang ảnh trong <code>/app</code></td><td data-l="Đọc trước">Chép mọi trang thành chữ</td><td data-l="Công cụ chính"><code>bash</code>, <code>read_scans</code>, <code>view_image</code></td><td data-l="Chốt riêng">Trang chưa chép được bị nêu tên để model tự xem ảnh</td></tr>
+<tr><td>Phần mềm web</td><td data-l="Nhận ra nhờ">Địa chỉ <code>.local</code> trong đề</td><td data-l="Đọc trước">Menu, danh sách, tệp đính kèm, API của trang</td><td data-l="Công cụ chính"><code>bash</code> với thư viện <code>web</code></td><td data-l="Chốt riêng">Khoá ghi tới khi soát kế hoạch; kiểm tên trường, chặn gửi trùng</td></tr>
+<tr><td>Màn hình</td><td data-l="Nhận ra nhờ">Địa chỉ <code>gui.local</code> hoặc phần mềm desktop</td><td data-l="Đọc trước">Tệp trong <code>/app</code> và ảnh màn hình đầu tiên</td><td data-l="Công cụ chính"><code>gui</code></td><td data-l="Chốt riêng">Chặn lệnh mạng trong <code>bash</code>; báo khi bấm không có tác dụng. Soát kế hoạch chỉ là yêu cầu trong lời dẫn, không có khoá</td></tr>
+</tbody>
+</table>
+
+<h2>Ngân sách 570 giây</h2>
+<p>Tính cả phần đọc trước. Khi gần hết giờ, harness bỏ dần các bước kiểm tra để chắc chắn có kết quả được ghi ra.</p>
+<figure>
+<div class="wide" tabindex="0" role="region" aria-label="Sơ đồ, kéo ngang để xem hết">
+<svg class="time" viewBox="0 0 1100 190" role="img" aria-label="Trục thời gian theo số giây còn lại: 230 nhắc đề màn hình thao tác ngay, 170 bỏ soát kế hoạch, 130 nhắc nộp, 120 không tự kiểm thay người soát, 60 chấp nhận finish ngay, 20 dừng vòng lặp.">
+  <path class="l" style="stroke:var(--soft)" d="M20 95H1080"/>
+  <g stroke="currentColor" stroke-width="2"><path d="M652 95V62M838 95V62M969 95V62M764 95V128M857 95V128M1043 95V128"/></g>
+  <g class="st"><circle cx="20" cy="95" r="9"/><circle cx="652" cy="95" r="9"/><circle cx="764" cy="95" r="9"/><circle cx="838" cy="95" r="7"/><circle cx="857" cy="95" r="7"/><circle cx="969" cy="95" r="9"/><circle cx="1043" cy="95" r="9"/></g>
+  <text class="n" x="10" y="54">570</text><text class="s" x="50" y="54">giây còn lại</text>
+  <g text-anchor="middle">
+    <text class="n" x="652" y="30">230</text><text class="s" x="652" y="52">đề màn hình: thao tác ngay</text>
+    <text class="n" x="838" y="30">130</text><text class="s" x="838" y="52">nhắc ghi kết quả</text>
+    <text class="n" x="985" y="30">60</text><text class="s" x="985" y="52">nhận finish ngay</text>
+    <text class="n" x="1036" y="150">20</text><text class="s" x="1036" y="172">dừng vòng lặp</text>
+  </g>
+  <text class="n" x="772" y="150" text-anchor="end">170</text><text class="s" x="772" y="172" text-anchor="end">bỏ soát kế hoạch</text>
+  <text class="n" x="850" y="150">120</text><text class="s" x="850" y="172">bỏ tự kiểm</text>
+</svg>
+</div>
+</figure>
+
+<h2>Khi có trục trặc</h2>
+<table>
+<thead><tr><th>Trục trặc</th><th>Cách xử lý</th></tr></thead>
+<tbody>
+<tr><td>Model treo</td><td>Sau 8 giây chưa có chữ nào, hoặc 15 giây ngừng giữa chừng, gửi thêm yêu cầu song song (tối đa 5) và lấy câu trả lời xong trước.</td></tr>
+<tr><td>Chạm hạn mức theo phút</td><td>Chờ sang phút kế tiếp rồi gọi lại.</td></tr>
+<tr><td>Hội thoại sắp đầy</td><td>Bỏ ảnh màn hình cũ, rút ngắn kết quả công cụ cũ, giữ nguyên đề bài và ưu tiên phần mới nhất.</td></tr>
+<tr><td>Câu trả lời bị cắt</td><td>Tắt suy luận ở lượt kế tiếp để model trả lời thẳng.</td></tr>
+<tr><td>Dịch vụ model lỗi kéo dài</td><td>Nếu đã có kết quả thì dừng và giữ lại; chưa có gì thì báo lỗi.</td></tr>
+</tbody>
+</table>
+
+<h2>Mã nằm ở đâu</h2>
+<table>
+<thead><tr><th>Tệp</th><th>Phụ trách</th><th>Chạy ở</th></tr></thead>
+<tbody>
+<tr><td><code>agent.py</code></td><td>Vòng lặp, cửa kết thúc, người soát, đọc phụ, kết nối model</td><td data-l="Chạy ở">Ngoài hộp chạy</td></tr>
+<tr><td><code>prompts.py</code></td><td>Quy tắc làm việc, lời dẫn từng loại đề, các lời nhắc</td><td data-l="Chạy ở">Ngoài hộp chạy</td></tr>
+<tr><td><code>tools.py</code></td><td>Khai báo công cụ cho model</td><td data-l="Chạy ở">Ngoài hộp chạy</td></tr>
+<tr><td><code>assets/hx.py</code></td><td>Đọc tài liệu, thư viện <code>web</code>, thao tác màn hình, khoá ghi</td><td data-l="Chạy ở">Trong hộp chạy của đề</td></tr>
+</tbody>
+</table>
+
+<h2>Phần chưa kiểm chứng</h2>
+<p>Trang này mô tả mã ngày 26/12/2026. Các thay đổi trong ngày, gồm bước so tên tệp và lượt tự kiểm khi không soát được, chưa được chạy trên V Pro. Nhóm đề phần mềm desktop cũng chưa từng chạy trên V Pro.</p>
+</main>
+</body>
+</html>

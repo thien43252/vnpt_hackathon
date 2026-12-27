@@ -1,0 +1,7 @@
+**/__pycache__
+**/*.pyc
+dev
+dist
+tests
+.env*
+api-keys.json
