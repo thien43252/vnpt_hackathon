@@ -815,6 +815,11 @@ class Screen:
     def goto(self, url):
         if urllib.parse.urlsplit(self.base).netloc.split(":")[0] in url:
             raise ValueError("đó là địa chỉ API điều khiển màn hình (công cụ gui đã tự dùng), KHÔNG phải phần mềm. Phần mềm có địa chỉ khác, đã mở sẵn trong trình duyệt; xem thanh địa chỉ")
+        at, asked = urllib.parse.urlsplit(url if "://" in url else "http://" + url), Path(__file__).parent / "asked_port"
+        if re.search(r":\d+$", at.netloc) and at.netloc.split(":")[1] == urllib.parse.urlsplit(self.base).netloc.partition(":")[2] and not asked.exists():
+            asked.touch()      # chỉ hỏi lại một lần: phần mềm cũng có thể chạy đúng ở cổng này
+            self.keep(crop_bar(self.grab()), "phóng to thanh địa chỉ đang mở")
+            raise ValueError(f"CHƯA mở: cổng {at.netloc.split(':')[1]} là cổng của API điều khiển màn hình, phần mềm thường chạy ở cổng KHÁC. Đọc từng chữ số của cổng trên thanh địa chỉ trong ảnh phóng to rồi goto lại đúng cổng đó; nếu thanh địa chỉ đúng là cổng này thì gửi lại y nguyên")
         self.act({"type": "key", "keys": ["ctrl", "l"]})
         self.act({"type": "type", "text": url})
         self.act({"type": "key", "keys": ["enter"]})
@@ -909,6 +914,12 @@ class LocalScreen(Screen):
 
     def goto(self, url):
         raise ValueError("phần mềm này không phải trình duyệt, không có goto; hãy bấm chuột và phím trên màn hình")
+
+
+def crop_bar(im):
+    """Thanh địa chỉ của trình duyệt, phóng to gấp đôi."""
+    im = im.crop((0, 44, 640, 82))
+    return im.resize((im.width * 2, im.height * 2))
 
 
 def crop(im, box):

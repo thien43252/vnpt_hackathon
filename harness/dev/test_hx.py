@@ -120,5 +120,12 @@ that, hx.Screen = hx.Screen, Gia
 r = hx.gui({"base": "x", "actions": [{"type": "click", "x": 150, "y": 160}]}); assert "tại (150, 160) KHÔNG làm màn hình thay đổi" in r["note"] and len(r["shots"]) == 2 and "phóng to quanh" in r["shots"][0]["note"], r["note"]
 r = hx.gui({"base": "x", "scale": 1000, "actions": [{"type": "click", "x": 990, "y": 10}, {"type": "key", "keys": ["ctrl", "a"]}, {"type": "type", "text": "a"}]}); assert r["note"].count("CHÚ Ý: cú bấm tại (990, 10)") == 1 and len(r["shots"]) == 2, r["note"]
 r = hx.gui({"base": "x", "actions": [{"type": "click", "x": 150, "y": 115}, {"type": "type", "text": "a"}]}); assert r["note"] == "ok" and len(r["shots"]) == 1, r["note"]
+DI = []; Gia.act, bam = lambda self, x: DI.append(x.get("text") or x["type"]), Gia.act      # cổng của API màn hình: hỏi lại đúng một lần; cổng khác thì mở luôn
+def mo(u):
+    DI.clear(); Gia.__init__ = lambda self, b: self.__dict__.update(base=b, shots=[], notes=[]); return hx.gui({"base": "http://gui.local:8000", "actions": [{"type": "goto", "text": u}]})
+assert "http://mail.local:8080/thu" in DI if mo("http://mail.local:8080/thu") else 0
+r = mo("mail.local:8000/thu"); assert "CHƯA mở: cổng 8000" in r["note"] and not DI and "thanh địa chỉ" in r["shots"][0]["note"], (r["note"], DI)
+r = mo("http://mail.local:8000/thu"); assert r["note"] == "ok" and "http://mail.local:8000/thu" in DI, (r["note"], DI)
+assert "API điều khiển màn hình" in mo("http://gui.local:8000/x")["note"] and not DI
 hx.Screen, that.scale = that, 0
 print("OK")
