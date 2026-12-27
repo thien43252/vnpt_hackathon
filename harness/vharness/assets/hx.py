@@ -929,18 +929,50 @@ def crop(im, box):
     return im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
 
 
+def around(im, x, y):
+    """Ảnh phóng to quanh điểm bấm, có vạch ghi tọa độ thật (cùng đơn vị với tọa độ model gửi) để đo lại vị trí mục cần bấm."""
+    from PIL import Image, ImageDraw, ImageFont
+    k, x0, y0 = 3, max(0, min(x - 160, im.width - 320)), max(0, min(y - 80, im.height - 160))
+    z = im.crop((x0, y0, x0 + 320, y0 + 160)).resize((320 * k, 160 * k), Image.LANCZOS).convert("RGBA")
+    o = Image.new("RGBA", z.size, (0, 0, 0, 0))
+    d, f = ImageDraw.Draw(o), ImageFont.load_default(15)
+    ux, uy = (Screen.scale / im.width, Screen.scale / im.height) if Screen.scale else (1, 1)
+    for v in range(-(-round(y0 * uy) // 20) * 20, round((y0 + 160) * uy), 20):
+        q = (v / uy - y0) * k
+        d.line([0, q, z.width, q], fill=(255, 0, 0, 70))
+        d.rectangle([0, q - 9, 58, q + 9], fill=(255, 243, 176, 235))
+        d.text((3, q - 9), f"y={v}", fill=(176, 0, 0, 255), font=f)
+    for v in range(-(-round(x0 * ux) // 50) * 50, round((x0 + 320) * ux), 50):
+        q = (v / ux - x0) * k
+        d.line([q, 0, q, z.height], fill=(255, 0, 0, 70))
+        d.rectangle([q - 30, 0, q + 30, 18], fill=(255, 243, 176, 235))
+        d.text((q - 27, 0), f"x={v}", fill=(176, 0, 0, 255), font=f)
+    q, r = ((x - x0) * k, (y - y0) * k), 14
+    d.ellipse([q[0] - r, q[1] - r, q[0] + r, q[1] + r], outline=(255, 0, 0, 255), width=3)
+    return Image.alpha_composite(z, o).convert("RGB")
+
+
+def spot(im, x, y):
+    """Tọa độ một điểm, ghi theo đúng đơn vị model đang dùng."""
+    return f"({round(x * Screen.scale / im.width)}, {round(y * Screen.scale / im.height)})" if Screen.scale else f"({x}, {y})"
+
+
 def missed(sc, im, hit):
-    """Ảnh sau cú bấm giống hệt trước đó: báo rõ và đánh dấu + đỏ tại điểm bấm để model tự chỉnh tọa độ."""
+    """Ảnh sau cú bấm giống hệt trước đó: báo rõ, đánh dấu + đỏ tại điểm bấm và kèm ảnh phóng to có vạch tọa độ để model tự chỉnh."""
     from PIL import ImageDraw
     if not hit or sc.changed(hit[2], im) >= 60:
         return im
-    x, y, im = hit[0], hit[1], im.copy()
+    x, y = hit[:2]
+    zoom, im = around(im, x, y), im.copy()
     d = ImageDraw.Draw(im)
     for r, c, w in ((13, "white", 5), (12, "red", 2)):
         d.line((x - r, y, x + r, y), fill=c, width=w)
         d.line((x, y - r, x, y + r), fill=c, width=w)
-    sc.notes.append("cú bấm cuối KHÔNG làm màn hình thay đổi. Dấu + đỏ trong ảnh là đúng điểm vừa bấm (dấu do công cụ vẽ, không phải của phần mềm): nếu dấu lệch khỏi mục cần bấm "
-                    "thì tính lại tọa độ theo độ lệch đó, ĐỪNG gửi lại tọa độ cũ; nếu dấu đúng chỗ thì mục đó vốn đã được chọn, ô nhập đã có con trỏ, hoặc phải thao tác cách khác")
+    sc.notes.append(f"cú bấm cuối tại {spot(im, x, y)} KHÔNG làm màn hình thay đổi: thường là bấm TRƯỢT vì ước lượng tọa độ lệch vài chục điểm. Dấu + đỏ là đúng điểm vừa bấm (dấu do công cụ vẽ). "
+                    "Trong ảnh phóng to, vòng tròn đỏ là điểm đó, các vạch ghi tọa độ thật (x ở mép trên, y ở mép trái): đọc vạch để biết mục cần bấm nằm từ x nào tới x nào, y nào tới y nào rồi bấm vào GIỮA. "
+                    "Tọa độ gửi đi phải tính theo SỐ GHI TRÊN VẠCH, không phải vị trí trong ảnh phóng to; ĐỪNG gửi lại tọa độ cũ. "
+                    "Nếu vòng tròn đã nằm trong mục thì mục đó vốn đã được chọn, ô nhập đã có con trỏ, hoặc phải thao tác cách khác")
+    sc.keep(zoom, "phóng to quanh điểm vừa bấm")
     return im
 
 
@@ -952,7 +984,7 @@ def gui(req):
     sc, last = Screen(req["base"]), None
     acts = _loads(req.get("actions") or [])
     acts = acts if isinstance(acts, list) else [acts]
-    hit = None      # cú bấm gần nhất chưa có thao tác nào sau nó: (x, y, ảnh trước khi bấm)
+    hit, blind = None, False      # cú bấm gần nhất chưa có thao tác nào sau nó: (x, y, ảnh trước khi bấm); đã báo gõ sau cú bấm trượt chưa
     for i, raw in enumerate(acts):
         try:
             raw = _loads(raw)
@@ -986,6 +1018,11 @@ def gui(req):
                 while t == "type" and len(a["text"]) > 1900:      # API nhận tối đa 2000 ký tự mỗi lần
                     sc.act({"type": "type", "text": a["text"][:1900]})
                     a["text"] = a["text"][1900:]
+                if t in ("type", "key") and hit and not blind and sc.changed(hit[2], now := sc.grab()) < 60:      # bấm vào ô rồi gõ ngay mà cú bấm không có tác dụng
+                    blind = True
+                    sc.notes.append(f"CHÚ Ý: cú bấm tại {spot(now, *hit[:2])} ngay trước thao tác thứ {i + 1} KHÔNG làm màn hình thay đổi. Nếu ô đó chưa có con trỏ từ trước thì cú bấm đã TRƯỢT và chữ gõ sau đó "
+                                    "rơi vào ô KHÁC: xem ảnh phóng to (vòng tròn đỏ là điểm vừa bấm, vạch ghi tọa độ thật) và kiểm lại giá trị của mọi ô")
+                    sc.keep(around(now, *hit[:2]), "phóng to quanh cú bấm đó")
                 if t != "wait":
                     hit = (a["x"], a["y"], sc.grab()) if t in ("click", "double_click") else None
                 sc.act({"type": t, **{k: a[k] for k in ACTIONS[t].split() if k in a}})
@@ -999,9 +1036,11 @@ def gui(req):
             break
     z = _loads(req.get("zoom"))
     if z:
-        sc.shots.append((f"ảnh phóng to vùng {z}", crop(missed(sc, sc.settle(), hit), z)))
+        im = missed(sc, sc.settle(), hit)
+        sc.shots.append((f"ảnh phóng to vùng {z}", crop(im, z)))
     elif last not in ("shot", "read_page") or not sc.shots:
-        sc.shots.append(("màn hình hiện tại", missed(sc, sc.settle(), hit)))
+        im = missed(sc, sc.settle(), hit)
+        sc.shots.append(("màn hình hiện tại", im))
     out = []
     for note, im in sc.shots:
         b = io.BytesIO()

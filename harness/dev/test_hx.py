@@ -108,4 +108,17 @@ assert "TT: Hủy" in hx.render(__import__("bs4").BeautifulSoup("<form><div>TT: 
 rows = [["Họ tên", "Tiền", "Ghi chú", "Đơn"]] + [[f"Nguyễn Văn {c}", "1.200.000 đ", n, o] for c, n, o in zip("ABCDE", ["chưa duyệt xong", "không hủy phiếu", "khách trả lại", "đã duyệt", "không hủy phiếu"], ["#1 (khách bỏ)", "#2 (đã giao)", "#3 (COD)", "#4 (giao lại lần 2)", "#5"])]
 f = hx.free_text(rows); assert len(f) == 2 and "'Ghi chú'" in f[0] and "4 giá trị" in f[0] and "'không hủy phiếu' x2" in f[0] and "'giao lại lần 2'" in f[1], f
 (d / "g.csv").write_text("\n".join(";".join(r) for r in rows), "utf-8"); assert "classify_notes" in hx.summarize(d / "g.csv", 9000)
+# cú bấm trượt: báo rõ kèm ảnh phóng to có vạch; gõ ngay sau cú bấm trượt cũng phải báo; cú bấm có tác dụng thì không báo gì
+from PIL import Image, ImageDraw
+class Gia(hx.Screen):
+    im = Image.new("RGB", (1280, 720), "white")
+    def __init__(self, base): self.shots, self.notes = [], []
+    def grab(self): return Gia.im.copy()
+    def act(self, a):
+        if a["type"] == "click" and 100 <= a["x"] <= 200 and 100 <= a["y"] <= 130: ImageDraw.Draw(Gia.im).rectangle([100, 100, 200, 130], fill="blue")
+that, hx.Screen = hx.Screen, Gia
+r = hx.gui({"base": "x", "actions": [{"type": "click", "x": 150, "y": 160}]}); assert "tại (150, 160) KHÔNG làm màn hình thay đổi" in r["note"] and len(r["shots"]) == 2 and "phóng to quanh" in r["shots"][0]["note"], r["note"]
+r = hx.gui({"base": "x", "scale": 1000, "actions": [{"type": "click", "x": 990, "y": 10}, {"type": "key", "keys": ["ctrl", "a"]}, {"type": "type", "text": "a"}]}); assert r["note"].count("CHÚ Ý: cú bấm tại (990, 10)") == 1 and len(r["shots"]) == 2, r["note"]
+r = hx.gui({"base": "x", "actions": [{"type": "click", "x": 150, "y": 115}, {"type": "type", "text": "a"}]}); assert r["note"] == "ok" and len(r["shots"]) == 1, r["note"]
+hx.Screen, that.scale = that, 0
 print("OK")

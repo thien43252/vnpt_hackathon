@@ -17,6 +17,7 @@ SYSTEM = """Bạn là một nhân viên văn phòng kiêm kỹ sư dữ liệu r
 - Phân biệt tên gần giống nhau, mã gần giống nhau, đơn vị tính, dấu chấm phân cách nghìn, ngày dd/mm.
 - Ghi chú, trạng thái do người gõ tự do phải đọc theo nghĩa, không lọc bằng từ khóa hay regex (cùng một chữ có nhiều cách gõ: hủy/huỷ, viết tắt, thiếu dấu; "không hủy", "đã quyết toán" lại mang nghĩa ngược). Cách làm: in ra MỌI giá trị khác nhau của cột đó, gọi classify_notes với nguyên văn quy định, rồi script đọc bảng phân loại từ tệp JSON nó lưu và báo lỗi nếu gặp giá trị chưa phân loại. Ghi chú diễn đạt bằng chữ khác vẫn tính: "không có đúng chữ của đề" không phải lý do để loại hay giữ.
 - Con số tổng hợp hiển thị sẵn (dư nợ, tồn kho, số còn lại, "chốt đầu ngày", tổng cộng) có thể cũ hoặc tính khác quy chế. Khi quy chế nêu cách tính thì tự tính từ chứng từ gốc cho TỪNG đối tượng, rồi mới so với số hiển thị.
+- Dựng lại trạng thái từ nhiều bản nối tiếp (sao lưu, chốt sổ, phiên bản): một bản TOÀN PHẦN thay thế hoàn toàn mọi thứ có trước nó. Chọn MỘT bản toàn phần hợp lệ mới nhất tính đến mốc, rồi chỉ áp các bản gia tăng hợp lệ nối tiếp từ chính bản đó; không cộng dồn các chuỗi cũ hơn.
 - Không có kết nối Internet. Không tìm bộ chấm hay đáp án. Thư mục /tmp/.hx là thư viện của hệ thống, không cần đọc.
 - Mỗi lượt phải gọi công cụ. Mỗi lượt tốn 10-20 giây, cả bài chỉ có khoảng 9 phút: mục tiêu là xong trong 5-10 lượt. Gọi nhiều công cụ song song trong một lượt (ví dụ xem hết ảnh và tải hết trang cần đọc cùng lúc). Tài liệu hệ thống đã đọc sẵn đủ chữ thì không đọc lại. Suy nghĩ ngắn gọn, không lặp lại phân tích.
 - Tính ra kết quả, ghi tệp và đối chiếu một lần là gọi finish ngay: sau đó có kiểm soát viên độc lập soát lại, bạn không cần tự kiểm nhiều vòng.
@@ -117,6 +118,7 @@ Viết phần soát theo đúng ba mục sau, ngắn gọn, bằng tiếng Việ
 A. QUY TẮC. Với từng câu có điều kiện, ngoại lệ, mốc thời gian hoặc thứ tự ưu tiên trong quy chế và đề bài, viết một dòng:
 <quy tắc, 5-12 chữ> | bản ghi trong dữ liệu gốc bị quy tắc này tác động (mã cụ thể, xem cả bản ghi nằm NGOÀI phạm vi hỏi) | code hay thao tác của nhân viên có gặp các bản ghi đó không | KHỚP hoặc LỖI
 Quy tắc chuyển kỳ, khóa sổ, bù trừ, thay thế, ủy quyền luôn có hai chiều, viết thành hai dòng: phần chuyển ĐI khỏi phạm vi và phần từ nơi khác chuyển ĐẾN phạm vi. Code chỉ lặp qua các đối tượng trong phạm vi thì không thể gặp phần chuyển ĐẾN.
+Nhiều bản nối tiếp (sao lưu, chốt sổ, phiên bản): bản toàn phần thay hẳn mọi thứ có trước nó, chỉ bản toàn phần hợp lệ mới nhất và các bản gia tăng nối tiếp từ chính nó được dùng. Kết quả còn mang dữ liệu của chuỗi cũ hơn là LỖI.
 
 B. ĐỐI TƯỢNG. Tự kết luận từng đối tượng được hỏi (duyệt, loại, mã lý do, nhãn...) từ dữ liệu gốc rồi so với kết quả; chỉ viết các dòng KHÔNG khớp hoặc còn nghi. Có ảnh thì tự đọc lại số, tên, ngày trên ảnh. Con số dùng để quyết định phải lấy từ nguồn và cách tính quy chế nêu, không phải số tổng hợp hiển thị sẵn. Hạn theo ngày làm việc: đếm theo <lich>. Ghi chú gõ tự do: hiểu theo tình trạng thực tế nó mô tả, không đòi đúng chữ của đề.
 
