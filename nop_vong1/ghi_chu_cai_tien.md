@@ -23,3 +23,7 @@ Gói: batch_b0001.zip, 21,3 MB, sha256 e690b43748913c384db6cc34fc7855c7470258149
 - Kiểm lại: `xem-bao-cao.s0101` 2/2 đúng (148 và 204 giây), `duyet-phieu-chi-gui.s0116` 2/2 đúng (226 và 297 giây, trước là 566),
   `khoi-phuc-sao-luu` 12/12 đúng.
 - Đã thử và bỏ (đo bằng `dev/click_eval.py`): vẽ thước hoặc lưới lên cả màn hình (trúng 41/80 và 56/80, so với 47/60 khi để nguyên), đổi sang thang tọa độ 0–1000 (44/60).
+- Nhầm cổng: phần mềm web chạy ở cổng 8080 nhưng model gõ 8000 (cổng API màn hình ghi trong đề), gặp ở 6/50 lượt giao diện.
+  Lượt `v2gk1` của `chon-nha-cung-cap.s0101` hỏng hẳn vì tưởng máy chủ sập rồi ngồi chờ. Nay `gui goto` chặn lần đầu và gửi ảnh
+  phóng to thanh địa chỉ; lời nhắc dặn quay lại trang đang chạy thay vì chờ.
+- 6 task dài nhất chạy lại bằng đồng hồ thật (`v2dai`): 347–495 giây (b0001: 484–559 giây), kết quả không đổi so với b0001.
