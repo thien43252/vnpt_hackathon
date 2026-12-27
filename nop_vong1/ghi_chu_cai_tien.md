@@ -27,3 +27,10 @@ Gói: batch_b0001.zip, 21,3 MB, sha256 e690b43748913c384db6cc34fc7855c7470258149
   Lượt `v2gk1` của `chon-nha-cung-cap.s0101` hỏng hẳn vì tưởng máy chủ sập rồi ngồi chờ. Nay `gui goto` chặn lần đầu và gửi ảnh
   phóng to thanh địa chỉ; lời nhắc dặn quay lại trang đang chạy thay vì chờ.
 - 6 task dài nhất chạy lại bằng đồng hồ thật (`v2dai`): 347–495 giây (b0001: 484–559 giây), kết quả không đổi so với b0001.
+
+## Chạy batch có canh sự cố (27/12, sau lần mất điện 14:33)
+- `dev/batch.py` thay cho lệnh `track2 batch run` trần: mất mạng quá 30 giây, pin dưới 12% khi không cắm điện hoặc máy vừa ngủ dậy
+  thì ngắt batch như Ctrl-C, chờ ổn rồi `track2 batch resume`. Không ngắt vì lý do nào khác nên không chọn lại kết quả.
+- Đã thử bằng agent không gọi model (`dev/idle.py`): giả mất mạng giữa lượt và giết đột ngột mọi tiến trình,
+  cả hai lần các lượt đã xong được giữ, chỉ lượt đang dở chạy lại, không sót container.
+- Batch thử bị ngắt hai lần vẫn đủ 100 lượt trên 100 task khác nhau, `track2 submit pack` nhận bình thường.
